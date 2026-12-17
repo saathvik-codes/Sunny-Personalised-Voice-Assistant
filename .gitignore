@@ -1,0 +1,6 @@
+# Google OAuth files and API keys stay local
+credentials.json
+token.json
+.env
+__pycache__/
+*.pyc
