@@ -1,136 +1,91 @@
-# Sunny - AI Voice Assistant
+# Sunny: a live voice assistant
 
-![Python](https://img.shields.io/badge/Python-3.8+-blue.svg)
-![License](https://img.shields.io/badge/License-MIT-green.svg)
+Sunny is a voice assistant for a Windows laptop. Say "Sunny" and talk normally. It answers while it is still
+thinking, uses tools on your computer, remembers what you tell it, and stops talking the moment you say "stop".
 
-Sunny is an advanced AI voice assistant designed to simplify your digital life through natural voice commands. With capabilities ranging from web searches to smart home control, Sunny brings Jarvis-like functionality to your desktop.
+Version 2 is a rewrite. Version 1 was a long chain of `if "keyword" in query` checks with API keys in the source.
+Version 2 hands each request to a language model, which chooses from a set of typed tools. Every tool's
+arguments are checked against its schema before anything runs, and the risky tools ask you first.
 
-## Features
+## What it does
 
-### Voice Control
-- Wake word activation ("Sunny")
-- Natural language processing
-- Text-to-speech responses
+- **Talks back while it thinks.** Replies stream sentence by sentence into the speech queue, so Sunny starts
+  speaking after the first sentence, not after the whole answer.
+- **Lets you interrupt.** While Sunny is talking, saying "stop" or "Sunny" cuts it off. A new request then
+  replaces the old one. Other speech is ignored, so Sunny's own voice coming back through the microphone does not
+  interrupt it.
+- **Keeps the conversation going.** After an answer, Sunny listens for 8 seconds without needing the wake word
+  again ("and tomorrow?").
+- **Asks before risky actions.** Locking the screen and deleting memories need a spoken "yes".
+- **Remembers.** "Remember that my sister's birthday is 4 March" is saved to disk and fed into later
+  conversations.
+- **Gives a morning briefing.** The first time you wake Sunny before noon each day, it gives you the date, the
+  weather and today's reminders.
 
-### Productivity
-- Open applications and websites
-- Google Calendar integration
-- Set reminders and alarms
-- Manage meetings and events
+| Tool | What it does |
+|---|---|
+| `get_datetime` | Local date and time |
+| `get_weather` | Current weather and forecast ([Open-Meteo](https://open-meteo.com), no key needed) |
+| `lookup_wikipedia` | Short summary for factual questions |
+| `remember` / `recall` / `forget` | Long-term facts about you (`forget` asks first) |
+| `take_note` | Appends to `notes.md` |
+| `set_timer` / `set_reminder` / `list_reminders` / `cancel_reminder` | Saved timers and reminders; they survive a restart |
+| `open_website` | Opens web addresses only (http or https), never local files or other schemes |
+| `play_on_youtube` | Opens YouTube search results |
+| `open_app` | Opens apps from an allowlist (notepad, calculator, VS Code, Spotify, …), never an arbitrary command |
+| `set_volume` / `set_brightness` | Windows speaker volume and screen brightness |
+| `lock_screen` | Locks Windows (asks first) |
 
-### Media Control
-- Spotify integration (play/pause/skip)
-- YouTube search
-- Local music playback
+## Brains
 
-### Smart Features
-- Weather forecasts
-- WolframAlpha calculations
-- Wikipedia lookups
-- AI-powered Q&A (HuggingFace)
+| `SUNNY_BRAIN` | Model | Notes |
+|---|---|---|
+| `claude` (default) | `claude-opus-5-5` | Streams replies, caches the system prompt, and uses server-side refusal fallback |
+| `ollama` | `qwen3:8b` (any model with tool calling) | Free, offline, and private; runs on your own machine |
 
-### Communication
-- WhatsApp messaging
-- Contact management
-
-### System Control
-- Brightness adjustment
-- Shutdown/restart/sleep commands
-- Application launcher
-
-## Installation
- Clone the repository:
-```bash
-git clone https://github.com/yourusername/sunny-voice-assistant.git
-cd sunny-voice-assistant
-```
-
-Install dependencies:
+## Setup
 
 ```bash
+python -m venv .venv && .venv\Scripts\activate
 pip install -r requirements.txt
+copy .env.example .env          # then edit your name, city and voice
+ant auth login                  # or set ANTHROPIC_API_KEY in .env
+python -m sunny                 # voice
+python -m sunny --text          # type instead, no microphone needed
 ```
 
-Configure API keys:
+To run it fully offline, set `SUNNY_BRAIN=ollama` and run `ollama pull qwen3:8b`.
 
-Rename config.example.json to config.json
+With faster-whisper installed, speech is recognised on your laptop. Without it, Sunny falls back to Google's free
+recogniser, which sends the audio to Google. Edge neural voices need internet; without it, Sunny uses the offline
+Windows voice (pyttsx3).
 
-Add your API keys for:
+Memory, reminders and notes are stored in `~/.sunny` (change it with `SUNNY_HOME`).
 
-OpenWeatherMap
+## Layout
 
-WolframAlpha
+```
+sunny/
+  brain.py      ClaudeBrain and OllamaBrain: streaming tool loop, history trimming, interrupt
+  tools.py      Tool, Toolbox: schema, argument validation, confirmation for risky tools
+  skills.py     Web, Memory, Scheduler, Computer and the tool definitions
+  session.py    The voice loop: wake, respond with barge-in, follow-up, confirmations
+  voice.py      Listener (faster-whisper or Google) and Speaker (edge-tts and pygame, or pyttsx3)
+  assistant.py  Persona, wake and stop words, sentence splitting
+tests/          39 tests; they use fake models, a fake microphone and a fake speaker, so no network is needed
+```
 
-HuggingFace
-
-Spotify
-
-Setup
-Microphone Configuration
-Run the microphone check:
+## Tests
 
 ```bash
-python microphone.py
-```
-Spotify Setup
-Create a Spotify Developer application
-
-Add your credentials to config.json
-
-Test with:
-
-```bash
-python spotify.py
+pip install -r requirements-dev.txt
+pytest -q && ruff check .
 ```
 
-Google Calendar
-Enable Google Calendar API
+CI runs on Ubuntu and Windows with Python 3.11 and 3.13.
 
-Place credentials.json in project root
+## Limits
 
-Authenticate on first run
-
-Usage
-```bash
-python main.py
-```
-Basic Commands
-"Sunny open chrome"
-
-"Sunny what's the weather in London?"
-
-"Sunny play Imagine Dragons on Spotify"
-
-"Sunny set reminder to call mom at 5 PM"
-
-File Structure
-text
-sunny-voice-assistant/
-├── main.py               # Main application
-├── spotify.py            # Spotify integration
-├── microphone.py         # Audio setup
-├── config.json           # API configuration
-├── credentials.json      # Google OAuth
-├── token.json            # Auth tokens
-├── requirements.txt      # Dependencies
-└── README.md
-Contributing
-Contributions are welcome! Please follow these steps:
-
-Fork the repository
-
-Create your feature branch (git checkout -b feature/AmazingFeature)
-
-Commit your changes (git commit -m 'Add some amazing feature')
-
-Push to the branch (git push origin feature/AmazingFeature)
-
-Open a Pull Request
-
-License
-Distributed under the MIT License. See LICENSE for more information.
-
-Contact
-Your Name - saathvikk202@gmail.com
-Project Link: https://github.com/sunny18-max/sunny-assistant
-
+- Wake-word detection runs on recognised speech, so a noisy room can miss "Sunny" or mishear it.
+- Volume and brightness controls work on Windows only. On other systems those tools fail and Sunny says so.
+- `play_on_youtube` opens the search results; it does not choose and play a video by itself.

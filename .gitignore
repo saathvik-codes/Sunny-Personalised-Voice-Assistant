@@ -1,6 +1,11 @@
-# Google OAuth files and API keys stay local
+# Secrets and personal data stay local
+.env
 credentials.json
 token.json
-.env
+.sunny/
+
 __pycache__/
 *.pyc
+.pytest_cache/
+.ruff_cache/
+.venv/
